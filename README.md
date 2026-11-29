@@ -37,7 +37,9 @@ Go-idiomatic rather than a gem port.
 - **Gradients** — axial (type 2) and **radial (type 3)** shadings with any
   number of stops, painted through the clip (`Page.Shade`).
 - **Images** — JPEG embedded directly (DCTDecode); PNG and any `image.Image`
-  rasterised as XObjects (FlateDecode) with an `/SMask` for alpha, the colour
+  rasterised as XObjects (FlateDecode, under a PNG row predictor — `/Predictor
+  15`, adaptive per row — whenever that is smaller; `Options.NoImagePredictor`
+  turns it off) with an `/SMask` for alpha, the colour
   samples written straight (not premultiplied), as a soft mask without
   `/Matte` requires. The JPEG marker walk reads frame geometry the way libjpeg
   and `image/jpeg` do — skipping fill bytes, `X'FF00'` stuffing and extraneous

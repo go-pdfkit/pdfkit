@@ -22,6 +22,7 @@ type imageXObject struct {
 	colorSpace string
 	bpc        int
 	filter     string
+	colors     int // >0: the stream carries a PNG predictor over this many samples per pixel
 	data       []byte
 	smask      *imageXObject
 }
@@ -44,7 +45,9 @@ func imageKey(filter, colorSpace string, w, h, bpc int, samples, alpha []byte) s
 
 // DrawImage embeds img and paints it into the rectangle r (in points). Any
 // alpha channel becomes a soft mask, so partially transparent images composite
-// correctly. Sample data is FlateDecode-compressed.
+// correctly. Sample data is FlateDecode-compressed under a PNG row predictor
+// (/Predictor 15, ISO 32000-1 §7.4.4.4) whenever that is smaller than plain
+// deflate, unless [Options.NoImagePredictor] is set.
 //
 // Pixel-identical images share one XObject document-wide: the samples are
 // hashed before they are compressed, so redrawing the same bitmap costs a hash
@@ -128,7 +131,12 @@ func (d *Document) imageXObjectOf(img image.Image) *imageXObject {
 	if !hasAlpha {
 		alpha = nil // a fully opaque image gets no soft mask, and keys as such
 	}
-	key := imageKey("FlateDecode", "DeviceRGB", w, h, 8, rgb, alpha)
+	pred := !d.opts.NoImagePredictor && w > 0 && h > 0
+	filter := "FlateDecode"
+	if pred {
+		filter = "FlateDecode+PNG"
+	}
+	key := imageKey(filter, "DeviceRGB", w, h, 8, rgb, alpha)
 	return d.imageFor(key, func() *imageXObject {
 		x := &imageXObject{
 			width:      w,
@@ -136,8 +144,8 @@ func (d *Document) imageXObjectOf(img image.Image) *imageXObject {
 			colorSpace: "DeviceRGB",
 			bpc:        8,
 			filter:     "FlateDecode",
-			data:       flateCompress(rgb),
 		}
+		x.data, x.colors = encodeSamples(rgb, w, 3, pred)
 		if alpha != nil {
 			x.smask = &imageXObject{
 				width:      w,
@@ -145,8 +153,8 @@ func (d *Document) imageXObjectOf(img image.Image) *imageXObject {
 				colorSpace: "DeviceGray",
 				bpc:        8,
 				filter:     "FlateDecode",
-				data:       flateCompress(alpha),
 			}
+			x.smask.data, x.smask.colors = encodeSamples(alpha, w, 1, pred)
 		}
 		return x
 	})
@@ -396,6 +404,14 @@ func (d *Document) buildImage(bd *builder, x *imageXObject) objRef {
 	dict.set("ColorSpace", pdfName(x.colorSpace))
 	dict.set("BitsPerComponent", pdfInt(x.bpc))
 	dict.set("Filter", pdfName(x.filter))
+	if x.colors > 0 {
+		parms := newDict()
+		parms.set("Predictor", pdfInt(15))
+		parms.set("Colors", pdfInt(x.colors))
+		parms.set("BitsPerComponent", pdfInt(x.bpc))
+		parms.set("Columns", pdfInt(x.width))
+		dict.set("DecodeParms", parms)
+	}
 	if x.smask != nil {
 		dict.set("SMask", smaskRef)
 	}

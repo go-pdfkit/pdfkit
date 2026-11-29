@@ -300,7 +300,10 @@ func richDoc(t *testing.T, opts Options) *Document {
 // Compression and object streams together must not lose anything: the font,
 // both images, the outline tree, the name tree and the links all read back.
 func TestObjectStreamsRichDocument(t *testing.T) {
-	r := reopenBytes(t, writeDoc(t, richDoc(t, Options{Compress: true, ObjectStreams: true, Title: "Rich"})))
+	// NoImagePredictor: the rsc.io/pdf oracle panics on /Predictor 15 ("unknown
+	// predictor"); predicted images are read back with go-pdfkit/reader in
+	// predictor_test.go.
+	r := reopenBytes(t, writeDoc(t, richDoc(t, Options{Compress: true, ObjectStreams: true, Title: "Rich", NoImagePredictor: true})))
 	if r.NumPage() != 2 {
 		t.Fatalf("NumPage = %d, want 2", r.NumPage())
 	}
