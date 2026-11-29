@@ -73,6 +73,16 @@ type Options struct {
 	// rest, every drawing tagged or an artifact, is the caller's to keep.
 	PDFUA bool
 
+	// NoImagePredictor turns off the PNG row predictor on raster images
+	// ([Page.DrawImage], [Document.AddImage], [Page.DrawPNG]) and their soft
+	// masks. By default each row is filtered adaptively (None, Sub, Up, Average
+	// or Paeth, whichever has the smallest sum of absolute deltas, as libpng
+	// does) before deflating, and the result is kept when it is smaller than
+	// plain deflate of the same samples. That makes photographic images
+	// several times smaller at some CPU cost; set this when encoding time
+	// matters more than size.
+	NoImagePredictor bool
+
 	// MaxPixels is the largest picture [Page.DrawPNG] will decode, counted in
 	// pixels. Zero means [DefaultMaxPixels].
 	//

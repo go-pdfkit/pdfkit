@@ -55,6 +55,9 @@ func TestStreamedOutputIsByteIdenticalToTheBufferedWriter(t *testing.T) {
 		{"fixed-id", Options{ID: id}, "de00e1900e9c5731d79d160e5ffbf2e47c5f0ea16a16ccc942107e67bafe049b"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			// The golds predate the image predictor and still hold with it off:
+			// proof that NoImagePredictor writes the old bytes exactly.
+			c.opts.NoImagePredictor = true
 			got := hashOf(t, streamDoc(c.opts))
 			t.Logf("GOLD %s %s", c.name, got)
 			if got != c.want {
