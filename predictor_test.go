@@ -229,6 +229,21 @@ func TestPredictedImagesStillDedupe(t *testing.T) {
 	}
 }
 
+// The Paeth predictor of RFC 2083 section 6.6 breaks ties a, then b, then c.
+func TestPaeth(t *testing.T) {
+	for _, c := range []struct{ a, b, c, want byte }{
+		{10, 20, 20, 10}, // a closest to p
+		{0, 10, 0, 10},   // b closest to p
+		{20, 30, 25, 25}, // c closest to p
+		{5, 5, 5, 5},     // three-way tie keeps a
+		{0, 10, 5, 5},    // p=5: pa=5, pb=5, pc=0, so c
+	} {
+		if got := paeth(c.a, c.b, c.c); got != c.want {
+			t.Errorf("paeth(%d,%d,%d) = %d, want %d", c.a, c.b, c.c, got, c.want)
+		}
+	}
+}
+
 func TestPngPredictEdges(t *testing.T) {
 	if pngPredict(nil, 3, 3) != nil || pngPredict([]byte{1}, 0, 1) != nil {
 		t.Errorf("empty input must yield nil")
