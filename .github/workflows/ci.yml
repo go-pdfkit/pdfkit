@@ -63,16 +63,9 @@ jobs:
           fi
           echo "all statements covered (100.0%)"
 
-      # The seeds run above as ordinary subtests; this is the half that
-      # explores. A minute each found both of jpegInfo's divergences from
-      # image/jpeg within the first second, so a minute is not a formality.
-      # A new crasher is written under testdata/fuzz and fails this step.
-      - name: Fuzz the parsers
-        run: |
-          for target in FuzzJPEGInfo FuzzDrawImageSamples; do
-            echo "== $target =="
-            go test -run XXX -fuzz "$target" -fuzztime 60s .
-          done
+      # The seeds run above as ordinary subtests. The half that explores is
+      # .github/workflows/fuzz.yml: every target nightly, 3 minutes each, on
+      # amd64 and arm64, red on any crasher, which it uploads.
 
       - name: Cross-compile (6 64-bit arches + wasm + darwin + windows)
         run: |
