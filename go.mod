@@ -7,7 +7,7 @@ require (
 	github.com/go-opentype/opentype v0.27.0
 	github.com/go-pdfkit/reader v0.22.0
 	github.com/go-widgets/painter v0.22.0
-	github.com/go-widgets/toolkit v0.433.1
+	github.com/go-widgets/toolkit v0.437.0
 	rsc.io/pdf v0.1.1
 )
 
