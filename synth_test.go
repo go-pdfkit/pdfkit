@@ -4,7 +4,10 @@
 
 package pdfkit
 
-import "encoding/binary"
+import (
+	"cmp"
+	"encoding/binary"
+)
 
 // assembleSFNT packs tables into an sfnt container with the given version,
 // computing the directory, per-table checksums and the head checkSumAdjustment.
@@ -107,6 +110,9 @@ type synthOpts struct {
 	withPost    bool
 	longLoca    bool
 	noCmap      bool // omit cmap: valid container, but opentype.Parse rejects it
+
+	typoAscender, typoDescender int16 // OS/2's pair; needs withOS2
+	hheaAscender, hheaDescender int16 // zero keeps 800 and -200
 }
 
 // defaultSynth returns options for a well-formed regular font.
@@ -223,11 +229,11 @@ func synthTTF(o synthOpts) []byte {
 	maxp.u16(uint16(numGlyphs))
 
 	hhea := &bw{}
-	hhea.u32(0x00010000) // version
-	hhea.i16(800)        // ascender (offset 4)
-	hhea.i16(-200)       // descender
-	hhea.i16(0)          // lineGap
-	hhea.u16(1000)       // advanceWidthMax
+	hhea.u32(0x00010000)                    // version
+	hhea.i16(cmp.Or(o.hheaAscender, 800))   // ascender (offset 4)
+	hhea.i16(cmp.Or(o.hheaDescender, -200)) // descender
+	hhea.i16(0)                             // lineGap
+	hhea.u16(1000)                          // advanceWidthMax
 	for i := 0; i < 10; i++ {
 		hhea.i16(0) // minLSB..reserved, filling offsets 12..32
 	}
@@ -263,6 +269,8 @@ func synthTTF(o synthOpts) []byte {
 	}
 	if o.withOS2 {
 		tables["OS/2"] = buildOS2(o.capHeight)
+		binary.BigEndian.PutUint16(tables["OS/2"][68:], uint16(o.typoAscender))
+		binary.BigEndian.PutUint16(tables["OS/2"][70:], uint16(o.typoDescender))
 	}
 	return assembleSFNT(0x00010000, tables)
 }
