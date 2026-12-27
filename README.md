@@ -269,6 +269,10 @@ divergences in the first second of fuzzing, both of them files
   stream) and CFF/OpenType fonts via `SubsetCFF` (charstring subsetting,
   glyph numbering preserved). All subsetting and the font-descriptor metrics come
   straight from `go-opentype`; `pdfkit` keeps no private sfnt re-parse.
+- The descriptor's **`/Ascent` and `/Descent`** are OS/2's `sTypoAscender` and
+  `sTypoDescender`, not `hhea`'s pair, which leaves room for accents and makes a
+  reader's text boxes too tall (ISO 32000-1 Table 122). `hhea` is used when the
+  typo value is zero or has the wrong sign, as in a font without an OS/2 table.
 - A **CID-keyed CFF** or a **CFF2 (variable)** font cannot be charstring-subsetted
   by the preserve-numbering path, so it gracefully falls back to embedding the
   whole `CFF`/`CFF2` table.

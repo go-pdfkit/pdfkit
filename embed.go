@@ -7,6 +7,7 @@ package pdfkit
 import (
 	"crypto/sha1"
 	"encoding/binary"
+	"math"
 
 	"github.com/go-opentype/opentype"
 )
@@ -97,19 +98,43 @@ func wholeCFF(f *Font) []byte {
 	return b
 }
 
+// descriptorExtents returns the /Ascent and /Descent of the FontDescriptor in
+// font units. ISO 32000-1 Table 122 defines them as the reach of the glyphs,
+// accented characters excluded, and /Descent as negative. That is what OS/2's
+// sTypoAscender and sTypoDescender describe; hhea's pair (Font.Ascent and
+// Font.Descent) is a line extent that makes room for accents, and a reader that
+// sizes text boxes from it draws them too tall.
+//
+// A typo value that is zero (no OS/2 table) or has the wrong sign is unusable
+// and hhea's is taken instead, forced to the sign Table 122 asks for.
+//
+// This is for the descriptor only: line layout does not read it.
+func descriptorExtents(ot *opentype.Font) (ascent, descent int) {
+	ascent, descent = ot.TypoAscent(), ot.TypoDescent()
+	if ascent <= 0 {
+		ascent = max(ot.Ascent(), -ot.Ascent())
+	}
+	if descent >= 0 {
+		descent = min(ot.Descent(), -ot.Descent())
+	}
+	return ascent, descent
+}
+
 // buildDescriptor writes the FontDescriptor, converting design metrics from
-// font units to PDF glyph space (1000 units per em). Every scalar comes straight
-// from go-opentype's descriptor accessors; a zero cap height (absent OS/2) falls
-// back to the ascender, as a PDF consumer must.
+// font units to PDF glyph space (1000 units per em). The scalars come from
+// go-opentype's descriptor accessors, /Ascent and /Descent through
+// descriptorExtents; a zero cap height (absent OS/2, or one older than version
+// 2) falls back to the ascent.
 func (d *Document) buildDescriptor(bd *builder, f *Font, baseName string, fontFile objRef, ffKey string) objRef {
 	upm := f.ot.UnitsPerEm()
 	sc := 1000.0 / float64(upm)
-	scale := func(v int) pdfValue { return pdfInt(int(float64(v)*sc + 0.5)) }
+	scale := func(v int) pdfValue { return pdfInt(int(math.Round(float64(v) * sc))) }
 
 	xMin, yMin, xMax, yMax := f.ot.FontBBox()
+	ascent, descent := descriptorExtents(f.ot)
 	capHeight := f.ot.CapHeight()
 	if capHeight == 0 {
-		capHeight = f.ot.Ascent()
+		capHeight = ascent
 	}
 
 	desc := newDict()
@@ -118,8 +143,8 @@ func (d *Document) buildDescriptor(bd *builder, f *Font, baseName string, fontFi
 	desc.set("Flags", pdfInt(f.ot.Flags()))
 	desc.set("FontBBox", pdfArray{scale(xMin), scale(yMin), scale(xMax), scale(yMax)})
 	desc.set("ItalicAngle", pdfReal(f.ot.ItalicAngle()))
-	desc.set("Ascent", scale(f.ot.Ascent()))
-	desc.set("Descent", scale(f.ot.Descent()))
+	desc.set("Ascent", scale(ascent))
+	desc.set("Descent", scale(descent))
 	desc.set("CapHeight", scale(capHeight))
 	desc.set("StemV", scale(f.ot.StemV()))
 	desc.set(ffKey, fontFile)
